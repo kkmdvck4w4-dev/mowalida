@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة المولدة</title>
+<meta name="claude:search" content="برنامج لإدارة مولدة الأهلية: المشتركين والأمبيرات وسعر الأمبير والجباية الشهرية والديون والمصاريف والربح. يشترك بيه أكثر من أدمن والتغييرات تظهر مباشرة.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+/* layout: single column, month bar, summary strip, tabs */
+:root{--bg:#f1f3f2;--card:#fff;--fg:#14201c;--mute:#5d6b66;--line:#d8dedb;--acc:#0b6b57;--on:#fff;--bad:#b3362b;--ok:#1d7a46}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1513;--card:#18211e;--fg:#e8eeeb;--mute:#97a6a0;--line:#2b3833;--acc:#3cc3a2;--on:#06251d;--bad:#ff8a7d;--ok:#6fd699;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1513;--card:#18211e;--fg:#e8eeeb;--mute:#97a6a0;--line:#2b3833;--acc:#3cc3a2;--on:#06251d;--bad:#ff8a7d;--ok:#6fd699;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:Cairo,Tahoma,sans-serif;font-size:15px;direction:rtl}
+*{box-sizing:border-box}
+main{max-width:680px;margin:auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1{font-size:22px;margin:0;font-weight:800}
+h2{font-size:17px;margin:0}
+button,input,select{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 12px;min-width:0}
+button{cursor:pointer;font-weight:600}
+button.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button.d{color:var(--bad)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stats div{background:var(--card);padding:10px 12px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+small,.m{color:var(--mute);font-size:13px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.item{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+section{display:flex;flex-direction:column;gap:10px}
+form{display:flex;flex-direction:column;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+label>*{color:var(--fg);font-size:15px}
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(420px,calc(100% - 32px));padding:16px}
+dialog::backdrop{background:#0008}
+a.btn{display:inline-block;font-weight:600;text-decoration:none;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.item{flex-wrap:wrap}.item .grow{min-width:55%}
+#receipt{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:12px}
+#note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+</style>
+<style>[hidden]{display:none!important}body{margin:0}</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1 id="title" class="grow">إدارة المولدة</h1><button type="button" id="logout" hidden>خروج</button></div>
+  <div id="note" role="status">جاري التحميل…</div>
+  <form id="login" hidden><label>الإيميل<input id="le" type="email" required autocomplete="username"></label><label>الرمز<input id="lp" type="password" required autocomplete="current-password"></label><button class="p">دخول</button><button type="button" id="reset">نسيت الرمز</button></form>
+  <div id="app" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="row"><button id="prev">السابق</button><input type="month" id="month" class="grow" aria-label="الشهر"><button id="next">التالي</button></div>
+    <div class="stats" id="stats"></div>
+    <div id="receipt" class="row" role="status" hidden></div>
+    <nav>
+      <button data-tab="subs" aria-selected="true">المشتركين</button>
+      <button data-tab="exp" aria-selected="false">المصاريف</button>
+      <button data-tab="log" aria-selected="false">السجل</button>
+      <button data-tab="set" aria-selected="false">الإعدادات</button>
+    </nav>
+    <section id="t-subs">
+      <div class="row"><input id="q" class="grow" placeholder="بحث بالاسم أو رقم الجوزة" aria-label="بحث"><button class="p" id="addSub">إضافة مشترك</button></div>
+      <div class="row"><select id="filter" class="grow" aria-label="تصفية"><option value="all">كل المشتركين</option><option value="owe">اللي عليهم فلوس</option><option value="done">الواصلين</option><option value="top">الأكثر ديناً</option></select><button id="csv" hidden>تنزيل كشف الشهر</button></div>
+      <div class="list" id="subs"></div>
+    </section>
+    <section id="t-exp" hidden>
+      <button class="p" id="addExp">إضافة مصروف</button>
+      <div class="list" id="exps"></div>
+    </section>
+    <section id="t-log" hidden><h2>قبض اليوم</h2><div class="list" id="today"></div><h2>آخر الحركات</h2><div class="list" id="logs"></div></section>
+    <section id="t-set" hidden>
+      <form id="settings">
+        <label>اسم المولدة<input id="gname"></label>
+        <label>سعر الأمبير العادي لهذا الشهر (دينار)<input id="pn" inputmode="numeric"></label>
+        <label>سعر الأمبير الذهبي لهذا الشهر (دينار)<input id="pg" inputmode="numeric"></label>
+        <button class="p">حفظ</button>
+      </form>
+      
+    </section>
+  </div>
+</main>
+<dialog id="dlg"><form id="dform"><h2 id="dt"></h2><div id="db_" style="display:flex;flex-direction:column;gap:10px"></div><p class="bad" id="derr" hidden></p>
+<div class="row"><button class="p grow" id="dok">حفظ</button><button type="button" id="dno">إلغاء</button><button type="button" class="d" id="ddel" hidden></button></div></form></dialog>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+async function start(db,user,dl){
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=s=>Number(String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g,''))||0;
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const shift=(m,k)=>{const [y,mm]=m.split('-').map(Number);return ym(new Date(y,mm-1+k,1))};
+const note=t=>{$('note').textContent=t;$('note').hidden=!t};
+const me=user?await user.id():null;
+let month=ym(new Date()), cfg={}, prices={}, subs=[], paid={}, exps=[], names={};
+const got=new Set();
+const fail=()=>note('صار خطأ بالاتصال أو ما عندك صلاحية. حدّث الصفحة.');
+const slow=setTimeout(()=>{if(got.size<5)note('الاتصال بطيء، بعدنا ننتظر البيانات…')},10000);
+function seen(k){got.add(k);if(got.size===5){clearTimeout(slow);note('');$('app').hidden=false;render()}}
+const map=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+db.doc('config/main').onSnapshot(s=>{cfg=s.data()||{};seen('c')},fail);
+db.collection('months').onSnapshot(s=>{prices=Object.fromEntries(map(s).map(x=>[x.id,x]));seen('m')},fail);
+db.collection('subscribers').limit(1000).onSnapshot(s=>{subs=map(s);seen('s')},fail);
+db.collection('paid').limit(1000).onSnapshot(s=>{paid=Object.fromEntries(map(s).map(x=>[x.id,x.p||{}]));seen('p')},fail);
+db.collection('expenses').limit(1000).onSnapshot(s=>{exps=map(s);seen('e')},fail);
+
+const priceOf=m=>{const k=Object.keys(prices).filter(x=>x<=m).sort().pop();return k?prices[k]:null};
+const active=(s,m)=>s.since<=m&&(!s.stopped||m<s.stopped);
+const due=(s,m)=>{const p=priceOf(m);return p&&active(s,m)?s.amps*(s.type==='gold'?p.gold:p.normal):0};
+const got_=(s,m)=>paid[m]?.[s.id]?.a||0;
+function owed(s,m){const out=[];for(let x=s.since,i=0;x<=m&&i<240;x=shift(x,1),i++){const r=due(s,x)-got_(s,x);if(r>0)out.push([x,r])}return out}
+const sum=a=>a.reduce((t,x)=>t+x,0);
+function waPhone(v){let d=String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'').replace(/^00/,'');if(/^07\d{9}$/.test(d))d='964'+d.slice(1);else if(/^7\d{9}$/.test(d))d='964'+d;return d.length>=11?d:''}
+function wa(s,text,label){const n=waPhone(s.phone);return n?`<a class="btn" target="_blank" rel="noopener" href="${esc('https://wa.me/'+n+'?text='+encodeURIComponent(text))}">${label}</a>`:''}
+const gen=()=>cfg.name||'المولدة';
+const receiptText=(s,a,left,m)=>`${gen()}\nوصل استلام\nالمشترك: ${s.name}\nاستلمنا منك: ${fmt(a)} دينار\nالتاريخ: ${new Date().toLocaleDateString('en-GB')}\nالباقي عليك لغاية شهر ${m}: ${fmt(left)} دينار\nشكراً إلك`;
+const remindText=(s,left,m)=>`${gen()}\nمرحبا ${s.name}\nتذكير: الباقي عليك لغاية شهر ${m} هو ${fmt(left)} دينار.\nإذا دافع، دزلنا حتى نتأكد. شكراً`;
+async function who(ids){if(!user)return;const need=[...new Set(ids)].filter(i=>i&&!(i in names));if(!need.length)return;need.forEach(i=>names[i]='');const p=await user.profiles(need);need.forEach(i=>names[i]=p[i]?.name||'أدمن');render()}
+
+function render(){
+  if(got.size<5)return;
+  $('title').textContent=cfg.name||'إدارة المولدة';
+  $('month').value=month;
+  const list=subs.filter(s=>active(s,month)||owed(s,month).length);
+  const expect=sum(subs.map(s=>due(s,month))), coll=sum(Object.values(paid[month]||{}).map(x=>x.a||0));
+  const debt=sum(subs.map(s=>sum(owed(s,month).map(x=>x[1]))));
+  const me_=exps.filter(e=>e.month===month), spent=sum(me_.map(e=>e.amount));
+  $('stats').innerHTML=[['المستحق هذا الشهر',expect],['المقبوض',coll],['الباقي (ويه الديون)',debt],['المصاريف',spent],['صافي الربح',coll-spent],['مجموع الأمبيرات',sum(subs.filter(s=>active(s,month)).map(s=>s.amps))]].map(([l,v])=>`<div><small>${l}</small><b class="${v<0?'bad':''}">${v<0?'−':''}${fmt(Math.abs(v))}</b></div>`).join('');
+  const q=$('q').value.trim(), f=$('filter').value;
+  const rows=list.filter(s=>(!q||s.name.includes(q)||String(s.line).includes(q))&&(f==='all'||(f==='done'?!owed(s,month).length:owed(s,month).length>0))).sort((a,b)=>(f==='top'?sum(owed(b,month).map(x=>x[1]))-sum(owed(a,month).map(x=>x[1])):0)||a.name.localeCompare(b.name,'ar'));
+  who([...Object.values(paid[month]||{}).map(x=>x.by),...me_.map(e=>e.by)]);
+  $('subs').innerHTML=!priceOf(month)?'<div class="item">أول شي حدد سعر الأمبير من "الإعدادات".</div>':rows.length?rows.map(s=>{
+    const o=sum(owed(s,month).map(x=>x[1])), p=paid[month]?.[s.id];
+    return `<div class="item"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(s.amps)} أمبير ${s.type==='gold'?'ذهبي':'عادي'}${s.line?' • جوزة '+esc(s.line):''}${s.phone?' • '+esc(s.phone):''}</small><br><span class="${o?'bad':'ok'}">${o?'عليه '+fmt(o):'واصل'}</span>${p?.a?`<small> • دفع ${fmt(p.a)} (${esc(names[p.by]||'')})</small>`:''}</div>${o?`<button class="p" data-pay="${esc(s.id)}">قبض</button>`:''}${o?wa(s,remindText(s,o,month),'تذكير'):''}${p?.a?wa(s,receiptText(s,p.a,o,month),'وصل'):''}<button data-edit="${esc(s.id)}">تعديل</button></div>`}).join(''):'<div class="item m">ماكو مشتركين هنا. اضغط "إضافة مشترك".</div>';
+  $('exps').innerHTML=me_.length?me_.sort((a,b)=>b.at-a.at).map(e=>`<div class="item"><div class="grow"><b>${esc(e.title)}</b><br><small>${esc(new Date(e.at).toLocaleDateString('en-GB'))} • ${esc(names[e.by]||'')}</small></div><b>${fmt(e.amount)}</b><button data-exp="${esc(e.id)}">تعديل</button></div>`).join(''):'<div class="item m">ماكو مصاريف مسجلة لهذا الشهر.</div>';
+  const p=priceOf(month)||{};
+  if(!$('settings').contains(document.activeElement)){$('gname').value=cfg.name||'';$('pn').value=p.normal??'';$('pg').value=p.gold??''}
+}
+
+let logs=[];
+const addLog=(s,a)=>db.collection('log').add({name:s.name,a,by:me,at:Date.now()});
+function renderLog(){
+  const t=new Date().toDateString(), by={};
+  logs.filter(l=>new Date(l.at).toDateString()===t).forEach(l=>by[l.by]=(by[l.by]||0)+l.a);
+  $('today').innerHTML=Object.keys(by).length?Object.entries(by).map(([n,a])=>`<div class="item"><span class="grow">${esc(n)}</span><b>${fmt(a)}</b></div>`).join(''):'<div class="item m">ماكو قبض اليوم.</div>';
+  $('logs').innerHTML=logs.length?logs.slice(0,100).map(l=>`<div class="item"><div class="grow"><b>${esc(l.name)}</b><br><small>${l.a<0?'إلغاء':'قبض'} • ${esc(l.by)} • ${esc(new Date(l.at).toLocaleString('en-GB'))}</small></div><b class="${l.a<0?'bad':'ok'}">${l.a<0?'−':''}${fmt(Math.abs(l.a))}</b></div>`).join(''):'<div class="item m">السجل فارغ.</div>';
+}
+db.collection('log').orderBy('at','desc').limit(500).onSnapshot(q=>{logs=q.docs.map(d=>d.data());renderLog()},fail);
+
+/* dialog */
+let onOk,onDel,sure=false,busy=false;
+function open(title,html,ok,del,delText){$('dt').textContent=title;$('db_').innerHTML=html;onOk=ok;onDel=del;sure=false;$('ddel').hidden=!del;$('ddel').textContent=delText||'';$('derr').hidden=true;$('dlg').showModal()}
+const err=t=>{$('derr').textContent=t;$('derr').hidden=false};
+async function run(fn){if(busy)return false;busy=true;$('dok').disabled=true;try{return await fn()!==false}catch(e){err('ما انحفظ. تأكد من الإنترنت والصلاحية وجرب مرة ثانية.');return false}finally{busy=false;$('dok').disabled=false}}
+$('dform').onsubmit=async e=>{e.preventDefault();if(await run(onOk))$('dlg').close()};
+$('dno').onclick=()=>$('dlg').close();
+$('ddel').onclick=async()=>{if(!sure){sure=true;$('ddel').textContent='متأكد؟ اضغط مرة ثانية';return}if(await run(onDel))$('dlg').close()};
+
+const writePaid=(m,id,entry)=>db.doc('paid/'+m).set({p:{[id]:entry}},{merge:true});
+function pay(s){
+  const payMonth=month, o=owed(s,month), total=sum(o.map(x=>x[1]));
+  const before=Object.fromEntries(o.map(([m])=>[m,got_(s,m)]));
+  open('قبض من '+s.name,`<div class="m">${o.map(([m,r])=>`${m}: ${fmt(r)}`).join('<br>')}</div><label>المبلغ المستلم (يسدد الأقدم أولاً)<input id="amt" inputmode="numeric" value="${total}"></label>`,async()=>{
+    let a=num($('amt').value);if(a<=0||a>total){err('اكتب مبلغ من 1 إلى '+fmt(total));return false}
+    for(const [m,r] of o){if(a<=0)break;const t=Math.min(a,r);const cur=(await db.doc('paid/'+m).get()).data()?.p?.[s.id]?.a||0;
+      if(cur!==before[m]){err('أدمن ثاني قبض من هذا المشترك هسه. سدّ النافذة وشوف الباقي.');return false}
+      await writePaid(m,s.id,{a:cur+t,by:me,at:Date.now()});a-=t}
+    await addLog(s,num($('amt').value));
+    const got=num($('amt').value), left=total-got;
+    $('receipt').hidden=false;
+    $('receipt').innerHTML=`<span class="grow">انسجل ${fmt(got)} من ${esc(s.name)}</span>${wa(s,receiptText(s,got,left,payMonth),'إرسال وصل')||'<small>ضيف رقم موبايل صحيح حتى تدز وصل</small>'}<button type="button" id="rx">إغلاق</button>`;
+    $('rx').onclick=()=>{$('receipt').hidden=true};
+  });
+}
+function subForm(s){
+  open(s?'تعديل مشترك':'مشترك جديد',`<label>الاسم<input id="fn" required value="${esc(s?.name)}"></label><label>الموبايل<input id="fp" inputmode="tel" value="${esc(s?.phone)}"></label><label>رقم الجوزة<input id="fl" value="${esc(s?.line)}"></label><label>عدد الأمبيرات<input id="fa" inputmode="decimal" required value="${esc(s?.amps)}"></label><label>نوع الخط<select id="fty"><option value="normal">عادي</option><option value="gold">ذهبي</option></select></label><label>مشترك من شهر<input type="month" id="fs" required value="${esc(s?.since||month)}"></label>${s?.stopped?'<label class="row"><input type="checkbox" id="fr"> إرجاع الاشتراك</label>':''}${s&&paid[month]?.[s.id]?.a?'<button type="button" class="d" id="undo">إلغاء دفعة هذا الشهر</button>':''}`,
+  async()=>{const d={name:$('fn').value.trim(),phone:$('fp').value.trim(),line:$('fl').value.trim(),amps:num($('fa').value),type:$('fty').value,since:$('fs').value,stopped:$('fr')?.checked?null:(s?.stopped||null)};
+    if(!d.name||d.amps<=0||!d.since){err('اكتب الاسم وعدد الأمبيرات والشهر.');return false}
+    await (s?db.doc('subscribers/'+s.id).set(d):db.collection('subscribers').add(d))},
+  s&&!s.stopped?()=>db.doc('subscribers/'+s.id).update({stopped:month}):null,'إيقاف الاشتراك من هذا الشهر');
+  $('fty').value=s?.type||'normal';
+  const u=$('undo');if(u)u.onclick=async()=>{if(u.dataset.sure!=='1'){u.dataset.sure='1';u.textContent='متأكد؟ اضغط مرة ثانية';return}if(await run(async()=>{const old=got_(s,month);await writePaid(month,s.id,{a:0,by:me,at:Date.now()});await addLog(s,-old)}))$('dlg').close()};
+}
+function expForm(x){
+  open(x?'تعديل مصروف':'مصروف جديد',`<label>على شنو<input id="et" required placeholder="كاز، دهن، صيانة، راتب" value="${esc(x?.title)}"></label><label>المبلغ<input id="ea" inputmode="numeric" required value="${esc(x?.amount)}"></label>`,
+  async()=>{const d={title:$('et').value.trim(),amount:num($('ea').value),month:x?.month||month,at:x?.at||Date.now(),by:me};if(!d.title||d.amount<=0){err('اكتب الوصف والمبلغ.');return false}
+    await (x?db.doc('expenses/'+x.id).set(d):db.collection('expenses').add(d))},
+  x?()=>db.doc('expenses/'+x.id).delete():null,'حذف');
+}
+$('addSub').onclick=()=>subForm();
+$('addExp').onclick=()=>expForm();
+$('subs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=subs.find(x=>x.id===(b.dataset.pay||b.dataset.edit));if(s)b.dataset.pay?pay(s):subForm(s)};
+$('exps').onclick=e=>{const x=exps.find(v=>v.id===e.target.dataset.exp);if(x)expForm(x)};
+$('q').oninput=$('filter').onchange=render;
+const go=m=>{if(m){month=m;document.activeElement?.blur();render()}};
+$('prev').onclick=()=>go(shift(month,-1));$('next').onclick=()=>go(shift(month,1));$('month').onchange=e=>go(e.target.value);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>{x.setAttribute('aria-selected',x===b);$('t-'+x.dataset.tab).hidden=x!==b})});
+$('settings').onsubmit=async e=>{e.preventDefault();const btn=e.submitter;const n=num($('pn').value),g=num($('pg').value);
+  if(!n){btn.textContent='اكتب سعر الأمبير العادي';return}
+  try{await db.doc('config/main').set({name:$('gname').value.trim()});await db.doc('months/'+month).set({normal:n,gold:g||n});btn.textContent='انحفظ'}catch(x){btn.textContent='ما انحفظ، جرب مرة ثانية'}
+  setTimeout(()=>btn.textContent='حفظ',2500)};
+if(dl){$('csv').hidden=false;$('csv').onclick=async()=>{const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+  const rows=[['الاسم','الموبايل','الجوزة','الأمبير','المستحق','المدفوع','الباقي الكلي'],...subs.filter(s=>active(s,month)).map(s=>[s.name,s.phone,s.line,s.amps,due(s,month),got_(s,month),sum(owed(s,month).map(x=>x[1]))])];
+  try{await dl.save({filename:'generator-'+month+'.csv',data:'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\n')})}catch(e){}}}
+}
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD7VMDqikpDUhnxJ2ds7u7tnUAJeLYZF-g",
+  authDomain: "mowalida-515b7.firebaseapp.com",
+  projectId: "mowalida-515b7",
+  storageBucket: "mowalida-515b7.firebasestorage.app",
+  messagingSenderId: "218152800455",
+  appId: "1:218152800455:web:3cc452a9cc6717f7f16ee2"
+};
+(()=>{
+const $=id=>document.getElementById(id), note=t=>{$('note').textContent=t;$('note').hidden=!t};
+if(firebaseConfig.apiKey==='PASTE'){note('البرنامج بعده ما مربوط بـ Firebase.');return}
+if(!window.firebase){note('ما تحمل البرنامج. تأكد من الإنترنت وحدّث الصفحة.');return}
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), store=firebase.firestore();
+let started=false;
+auth.onAuthStateChanged(u=>{
+  if(!u){if(started){location.reload();return}note('');$('login').hidden=false;return}
+  $('login').hidden=true;$('logout').hidden=false;note('جاري التحميل…');
+  if(started)return;started=true;
+  const name=u.email.split('@')[0];
+  start(store,{id:async()=>name,canEdit:async()=>true,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:i}]))},
+    {save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}});
+});
+$('login').onsubmit=async e=>{e.preventDefault();try{await auth.signInWithEmailAndPassword($('le').value.trim(),$('lp').value)}catch(x){note('الإيميل أو الرمز غلط، أو ماكو إنترنت.')}};
+$('reset').onclick=async()=>{const e=$('le').value.trim();if(!e){note('اكتب إيميلك أول، وبعدين اضغط "نسيت الرمز".');return}try{await auth.sendPasswordResetEmail(e)}catch(x){}note('إذا الإيميل مسجل، راح يوصلك رابط تغيير الرمز.')};
+$('logout').onclick=()=>auth.signOut();
+})();
+</script>
+
+</body>
+</html>
